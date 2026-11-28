@@ -1,11 +1,16 @@
 [project]
 name = "llm-evals-order-cancel-agent"
 version = "0.1.0"
-description = "Kiran Mart support agent evaluation suite with deterministic code checks, calibrated LLM judge, and CI/CD gating."
+description = "Lean customer-support agent eval suite using Google Gemini, LangChain, LangGraph, deterministic graders, and a calibrated LLM judge."
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = []
 
 [project.optional-dependencies]
-live = ["anthropic>=0.40.0"]
+# Install `pip install -e ".[live]"` when running against the live Gemini API
+live = [
+    "langchain-core>=0.3.0",
+    "langchain-google-genai>=2.0.0",
+    "langgraph>=0.2.0",
+]
 dev = ["pytest>=8.0.0"]

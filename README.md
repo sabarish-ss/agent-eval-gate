@@ -1,8 +1,6 @@
 # llm-evals-order-cancel-agent
 
-Runnable customer-support agent evaluation suite built around **deterministic code checks**, **human-calibrated LLM-as-a-judge**, and **CI/CD release gating**.
-
-Inspired by Ekta Shah's *Learn Evals in 60 Minutes* (FDE Collective).
+Lean customer-support agent evaluation suite built with **Google Gemini 3.8**, **LangChain**, and **LangGraph** — featuring deterministic code checks, a human-calibrated LLM judge, and CI/CD release gating.
 
 ## Architecture
 
@@ -14,7 +12,7 @@ Inspired by Ekta Shah's *Learn Evals in 60 Minutes* (FDE Collective).
            [ graders.py (Code Checks) ]                                          [ judge.py (LLM Judge) ]
            • tool_called / tool_not_called                                       • Binary rubric (judge_rubric.md)
            • regex policy facts                                                  • Calibrated vs human_labels.json
-           • latency (<=20s) & tokens (<=6000)                                   • ThinkingBlock-safe parsing
+           • latency (<=20s) & tokens (<=6000)                                   • Powered by ChatGoogleGenerativeAI
                        │                                                                     │
                        └──────────────────────────────────┬──────────────────────────────────┘
                                                           ▼
@@ -44,22 +42,22 @@ python -m unittest discover -s tests -v
 $env:APPLY_FIX="0"; python run_evals.py --mock --no-judge; Remove-Item Env:APPLY_FIX
 ```
 
-## Live Anthropic API Mode
+## Live Google Gemini Mode (LangChain + LangGraph)
 
 ```bash
-pip install anthropic
-export ANTHROPIC_API_KEY="your-key"
+pip install -e ".[live]"
+export GOOGLE_API_KEY="your-gemini-api-key"
 python run_evals.py --calibrate
 python run_evals.py
 ```
 
 ## Repository Files
 
-- `agent.py` — Support agent with `APPLY_FIX` prompt safeguard toggle
+- `agent.py` — LangGraph ReAct agent (`ChatGoogleGenerativeAI`) with `APPLY_FIX` safeguard toggle
 - `cases.jsonl` — 10 real-failure test cases (`tool_called`, `tool_not_called`, `regex`, `judge`)
 - `graders.py` — Deterministic code checks + latency/token budgets
-- `judge.py` & `judge_rubric.md` — Calibrated binary LLM judge
+- `judge.py` & `judge_rubric.md` — Calibrated binary LLM judge (`ChatGoogleGenerativeAI`)
 - `human_labels.json` — 5 human-labeled gold calibration examples
-- `policy.md` & `tools.py` — Ground-truth store policy & isolated order store
+- `policy.md` & `tools.py` — Ground-truth store policy & LangChain `@tool` wrappers
 - `run_evals.py` — Concurrent eval runner & CI quality gate
 - `.github/workflows/evals.yml` — Automated PR/push eval gate
