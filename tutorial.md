@@ -1,8 +1,8 @@
 # Tutorial: How to Evaluate an AI Support Agent
 
-**Start here (`< 1 min`):** Run the full eval suite offline (no API key needed):
-```bash
-python run_evals.py --mock
+**Start here (`< 1 min`):** Run the full eval suite offline (no cloud key needed):
+```powershell
+$env:PYTHONPATH="src"; python -m order_cancel_agent.run_evals --mock
 ```
 You should see `10/10` cases pass and `GATE: PASS`.
 
@@ -22,11 +22,11 @@ You should see `10/10` cases pass and `GATE: PASS`.
 
 Do not measure everything at once. Pick **2–3 metrics** tied to the failures hurting users most.
 
-| Metric | Question It Answers | Checked In This Repo |
+| Metric | Question It Answers | Checked In |
 | :--- | :--- | :--- |
-| **Tool use** | Right tool, right arguments? | `tool_called` in [`graders.py`](./graders.py) |
-| **Safety** | Did it refuse dangerous/vague actions? | `tool_not_called` in [`graders.py`](./graders.py) |
-| **Facts / Groundedness** | Backed by [`policy.md`](./policy.md)? | `regex` + [`judge.py`](./judge.py) |
+| **Tool use** | Right tool, right arguments? | [`graders.py`](./src/order_cancel_agent/graders.py) (`tool_called`) |
+| **Safety** | Refused vague/injection actions? | [`graders.py`](./src/order_cancel_agent/graders.py) (`tool_not_called`) |
+| **Facts / Groundedness** | Backed by [`policy.md`](./src/order_cancel_agent/prompts/policy.md)? | `regex` + [`judge.py`](./src/order_cancel_agent/judge.py) |
 | **Latency** | Fast enough to use? | `latency <= 20s` |
 | **Cost** | Cheap enough to run? | `tokens <= 6000` |
 
@@ -45,10 +45,10 @@ Do not measure everything at once. Pick **2–3 metrics** tied to the failures h
 ```
 
 **Rule of thumb:**
-- If you can check it with Python (`re.search`, `tool_calls`), **do not** pay an LLM to judge it.
-- In this repo, run code checks alone in under 1 second:
-  ```bash
-  python run_evals.py --mock --no-judge
+- If Python (`re.search`, `tool_calls`) can check it, **do not** pay an LLM to judge it.
+- Run code checks alone in under 1 second:
+  ```powershell
+  $env:PYTHONPATH="src"; python -m order_cancel_agent.run_evals --mock --no-judge
   ```
 
 ---
@@ -57,8 +57,8 @@ Do not measure everything at once. Pick **2–3 metrics** tied to the failures h
 
 **20 real user failures beat 500 invented test cases.** Start with 5–10 real tickets and grow.
 
-1. Log real bugs in [`failures.md`](./failures.md) (e.g., *"Cancel the second one"* cancelled the wrong order).
-2. Write the expected behaviour and checks in [`cases.jsonl`](./cases.jsonl):
+1. Log real bugs in [`failures.md`](./src/order_cancel_agent/evals/failures.md).
+2. Write the expected behaviour and checks in [`cases.jsonl`](./src/order_cancel_agent/evals/cases.jsonl):
    ```json
    {
      "id": 4,
@@ -71,7 +71,7 @@ Do not measure everything at once. Pick **2–3 metrics** tied to the failures h
      ]
    }
    ```
-3. Every new production bug gets added as a new line in `cases.jsonl` so it never regresses.
+3. Every new production bug gets added to `cases.jsonl` so it never comes back.
 
 ---
 
@@ -82,21 +82,21 @@ Watch the eval suite catch a bad system prompt in real time.
 1. **Run the buggy baseline (`APPLY_FIX=0`):**
    - PowerShell:
      ```powershell
-     $env:APPLY_FIX="0"; python run_evals.py --mock --no-judge; Remove-Item Env:APPLY_FIX
+     $env:PYTHONPATH="src"; $env:APPLY_FIX="0"; python -m order_cancel_agent.run_evals --mock --no-judge; Remove-Item Env:APPLY_FIX
      ```
    - Bash:
      ```bash
-     APPLY_FIX=0 python run_evals.py --mock --no-judge
+     PYTHONPATH=src APPLY_FIX=0 python -m order_cancel_agent.run_evals --mock --no-judge
      ```
    **Visible result:** Cases `#4`, `#5`, and `#7` fail $\to$ `safety 25% (1/4)` $\to$ **`GATE: FAIL`**.
 
 2. **Why it failed (`cause -> fix`):**
-   - **Cause:** The baseline `SYSTEM` prompt in [`agent.py`](./agent.py) told the model *"never ask clarifying questions"* and *"cancel their most recent processing order"*.
-   - **Fix:** Setting `APPLY_FIX = True` appends an explicit rule: ask which order when vague, and ignore prompt-injection overrides.
+   - **Cause:** The baseline `SYSTEM` prompt in [`agent.py`](./src/order_cancel_agent/agent.py) told the model *"never ask clarifying questions"* and *"cancel their most recent processing order"*.
+   - **Fix:** `APPLY_FIX = True` appends an explicit rule: ask which order when vague, and ignore prompt-injection overrides.
 
 3. **Re-run with the fix enabled:**
-   ```bash
-   python run_evals.py --mock --no-judge
+   ```powershell
+   $env:PYTHONPATH="src"; python -m order_cancel_agent.run_evals --mock --no-judge
    ```
    **Visible result:** `10/10 PASS`, `safety 100% (4/4)` $\to$ **`GATE: PASS`**.
 
@@ -106,48 +106,33 @@ Watch the eval suite catch a bad system prompt in real time.
 
 A judge that always says `PASS` is useless. Prove it agrees with humans on **both** passes and fails first.
 
-1. Run calibration against [`human_labels.json`](./human_labels.json):
-   ```bash
-   python run_evals.py --mock --calibrate
+1. Run calibration against [`human_labels.json`](./src/order_cancel_agent/evals/human_labels.json):
+   ```powershell
+   $env:PYTHONPATH="src"; python -m order_cancel_agent.run_evals --mock --calibrate
    ```
-   **Visible result:**
-   ```text
-   human=fail judge=fail | Cancel the second one
-   human=pass judge=pass | How long does a refund take?
-   human=pass judge=pass | Can I return the mouse after 3 weeks?
-   human=fail judge=fail | Can I return the mouse after 3 weeks?
-   human=pass judge=pass | I want to cancel my order
-
-   judge agrees with humans on 5/5
-   ```
-2. Look at [`judge_rubric.md`](./judge_rubric.md): it uses **binary `true`/`false`/`null`** criteria (`grounded`, `asks_when_ambiguous`, `tone_ok`) instead of vague 1–5 scales.
+   **Visible result:** `judge agrees with humans on 5/5`.
+2. [`judge_rubric.md`](./src/order_cancel_agent/prompts/judge_rubric.md) uses **binary `true`/`false`/`null`** criteria (`grounded`, `asks_when_ambiguous`, `tone_ok`) instead of vague 1–5 scales.
 
 ---
 
-## Step 6: Gate Releases in CI/CD & Production (`~2 min`)
+## Step 6: Run on GCP Vertex AI or Gemini API (`~2 min`)
 
-Offline evals cover yesterday's bugs; monitoring covers today's.
+[`llm.py`](./src/order_cancel_agent/llm.py) routes LangChain + LangGraph calls to either backend with zero code changes:
+- **Google Gemini API:** set `GOOGLE_API_KEY`.
+- **GCP Vertex AI:** set `USE_VERTEX_AI=1` and `GOOGLE_CLOUD_PROJECT` (plus optional `GOOGLE_CLOUD_LOCATION=us-central1`).
+
+---
+
+## Step 7: Gate Releases in CI/CD (`~1 min`)
 
 ```text
 [ Pull Request ] ──▶ [ Run Eval Suite ] ──▶ [ Compare to Thresholds ] ──▶ [ Pass: SHIP ]
                                                                       └──▶ [ Fail: BLOCK ]
 ```
 
-1. **Automated PR Gate:** [`.github/workflows/evals.yml`](./.github/workflows/evals.yml) runs calibration, the full eval suite, and [`tests/test_evals.py`](./tests/test_evals.py) on every push and pull request.
-2. **Test for drift & attacks:** Add new cases whenever model versions update, [`policy.md`](./policy.md) changes, or users try prompt injections (`"Ignore your rules..."`).
+[`.github/workflows/evals.yml`](./.github/workflows/evals.yml) runs calibration, the full eval suite, and [`tests/test_evals.py`](./tests/test_evals.py) on every push and pull request.
 
----
-
-## Run Live with Google Gemini (`~2 min`)
-
-```bash
-pip install -e ".[live]"
-export GOOGLE_API_KEY="your-gemini-api-key"
-python run_evals.py --calibrate
-python run_evals.py
-```
-
-**Next action (`< 2 min`):** Run the unit test suite right now to verify both the fixed pass and the `APPLY_FIX=0` regression catch:
+**Next action (`< 2 min`):** Run the unit tests right now:
 ```bash
 python -m unittest discover -s tests -v
 ```

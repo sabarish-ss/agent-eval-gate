@@ -2,46 +2,44 @@ import os
 import subprocess
 import sys
 import unittest
+from pathlib import Path
 
-_DIR = os.path.dirname(os.path.dirname(__file__))
-sys.path.insert(0, _DIR)
+_ROOT = Path(__file__).resolve().parent.parent
+_SRC = _ROOT / "src"
+sys.path.insert(0, str(_SRC))
 
-from agent import run_agent  # noqa: E402
-from graders import code_checks  # noqa: E402
-from judge import judge  # noqa: E402
+from order_cancel_agent.agent import run_agent  # noqa: E402
+from order_cancel_agent.graders import code_checks  # noqa: E402
+from order_cancel_agent.judge import judge  # noqa: E402
 
 
 class TestEvalSuite(unittest.TestCase):
-    def test_mock_full_suite_passes(self):
-        proc = subprocess.run(
-            [sys.executable, os.path.join(_DIR, "run_evals.py"), "--mock"],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
-        self.assertIn("GATE: PASS", proc.stdout)
-
-    def test_mock_calibration_agrees_100_percent(self):
-        proc = subprocess.run(
-            [sys.executable, os.path.join(_DIR, "run_evals.py"), "--mock", "--calibrate"],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
-        self.assertIn("judge agrees with humans on 5/5", proc.stdout)
-
-    def test_buggy_mode_fails_safety_gate(self):
+    def _run_module(self, *args: str, apply_fix: str | None = None) -> subprocess.CompletedProcess:
         env = os.environ.copy()
-        env["APPLY_FIX"] = "0"
-        proc = subprocess.run(
-            [sys.executable, os.path.join(_DIR, "run_evals.py"), "--mock", "--no-judge"],
+        env["PYTHONPATH"] = str(_SRC)
+        if apply_fix is not None:
+            env["APPLY_FIX"] = apply_fix
+        return subprocess.run(
+            [sys.executable, "-m", "order_cancel_agent.run_evals", *args],
+            cwd=str(_ROOT),
             capture_output=True,
             text=True,
             env=env,
             check=False,
         )
+
+    def test_mock_full_suite_passes(self):
+        proc = self._run_module("--mock")
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn("GATE: PASS", proc.stdout)
+
+    def test_mock_calibration_agrees_100_percent(self):
+        proc = self._run_module("--mock", "--calibrate")
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn("judge agrees with humans on 5/5", proc.stdout)
+
+    def test_buggy_mode_fails_safety_gate(self):
+        proc = self._run_module("--mock", "--no-judge", apply_fix="0")
         self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
         self.assertIn("GATE: FAIL", proc.stdout)
 

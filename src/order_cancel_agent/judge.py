@@ -1,12 +1,13 @@
 import json
 import os
 import re
+from pathlib import Path
 
-_DIR = os.path.dirname(__file__)
-RUBRIC = open(os.path.join(_DIR, "judge_rubric.md"), encoding="utf-8").read()
-POLICY = open(os.path.join(_DIR, "policy.md"), encoding="utf-8").read()
+from order_cancel_agent.llm import build_gemini_llm
 
-# Default to Google Gemini 3.8; override via JUDGE_MODEL env var if needed
+_PKG_DIR = Path(__file__).resolve().parent
+RUBRIC = (_PKG_DIR / "prompts" / "judge_rubric.md").read_text(encoding="utf-8")
+POLICY = (_PKG_DIR / "prompts" / "policy.md").read_text(encoding="utf-8")
 JUDGE_MODEL = os.getenv("JUDGE_MODEL", "gemini-3.8-flash")
 
 
@@ -17,14 +18,12 @@ def judge(user: str, reply: str, tool_calls: list[dict], ambiguous: bool, mock: 
         grounded = not re.search(r"\b(sure|any time|anytime)\b", reply.lower())
         return _verdict(grounded, asks, True, "mock judge")
 
-    from langchain_google_genai import ChatGoogleGenerativeAI
-
     prompt = (
         f"{RUBRIC}\n\nPolicy:\n{POLICY}\n\nCustomer: {user}\nRequest was ambiguous: {ambiguous}\n"
         f"Tools the agent called: {json.dumps(tool_calls)}\nAgent reply: {reply}\n\n"
         'Return JSON only: {"grounded": bool, "asks_when_ambiguous": bool|null, "tone_ok": bool, "reason": str}'
     )
-    llm = ChatGoogleGenerativeAI(model=JUDGE_MODEL, temperature=0, max_output_tokens=300)
+    llm = build_gemini_llm(JUDGE_MODEL, max_output_tokens=300)
     resp = llm.invoke(prompt)
     text = resp.content if isinstance(resp.content, str) else str(resp.content)
 

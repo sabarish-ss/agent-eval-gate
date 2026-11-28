@@ -9,6 +9,8 @@ on:
 jobs:
   evals:
     runs-on: ubuntu-latest
+    env:
+      PYTHONPATH: src
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -19,10 +21,10 @@ jobs:
           python-version: "3.11"
 
       - name: Calibrate Judge against Human Labels
-        run: python run_evals.py --mock --calibrate
+        run: python -m order_cancel_agent.run_evals --mock --calibrate
 
       - name: Run Full Eval Suite (Code Checks + Judge)
-        run: python run_evals.py --mock
+        run: python -m order_cancel_agent.run_evals --mock
 
       - name: Run Unit Tests (including APPLY_FIX=0 regression check)
         run: python -m unittest discover -s tests -v

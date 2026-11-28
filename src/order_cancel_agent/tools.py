@@ -1,6 +1,6 @@
 import copy
 
-# Sample in-memory order database used for every isolated eval run
+# Sample in-memory order database isolated per eval run
 ORDERS = {
     "1041": {"item": "Wireless mouse", "status": "shipped"},
     "1042": {"item": "Headphones", "status": "processing"},
@@ -37,7 +37,7 @@ class Store:
 
 
 def make_langchain_tools(store: Store, calls: list[dict]) -> list:
-    """Wraps Store methods as LangChain @tool functions and logs every invocation."""
+    """Wraps Store methods as LangChain @tool functions and logs every call."""
     from langchain_core.tools import tool
 
     @tool

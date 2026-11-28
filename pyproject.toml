@@ -1,16 +1,26 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "llm-evals-order-cancel-agent"
-version = "0.1.0"
-description = "Lean customer-support agent eval suite using Google Gemini, LangChain, LangGraph, deterministic graders, and a calibrated LLM judge."
+version = "0.2.0"
+description = "Lean support-agent eval suite using GCP Vertex AI / Google Gemini 3.8, LangChain, LangGraph, deterministic graders, and a calibrated LLM judge."
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = []
 
 [project.optional-dependencies]
-# Install `pip install -e ".[live]"` when running against the live Gemini API
 live = [
     "langchain-core>=0.3.0",
     "langchain-google-genai>=2.0.0",
+    "langchain-google-vertexai>=2.0.0",
     "langgraph>=0.2.0",
 ]
 dev = ["pytest>=8.0.0"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+order_cancel_agent = ["prompts/*.md", "evals/*.md", "evals/*.jsonl", "evals/*.json"]

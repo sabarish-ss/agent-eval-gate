@@ -1,63 +1,79 @@
 # llm-evals-order-cancel-agent
 
-Lean customer-support agent evaluation suite built with **Google Gemini 3.8**, **LangChain**, and **LangGraph** — featuring deterministic code checks, a human-calibrated LLM judge, and CI/CD release gating.
+**Run the eval suite right now (`< 1 min`, zero API key):**
+```powershell
+$env:PYTHONPATH="src"; python -m order_cancel_agent.run_evals --mock
+```
+Expected result: `10/10 PASS` and `GATE: PASS`.
 
-## Architecture
+---
+
+## Repo Structure (`src/` Layout)
 
 ```text
-[ failures.md ] ──▶ [ cases.jsonl (10 cases) ] ──▶ [ run_evals.py ]
-                                                          │
-                       ┌──────────────────────────────────┴──────────────────────────────────┐
-                       ▼                                                                     ▼
-           [ graders.py (Code Checks) ]                                          [ judge.py (LLM Judge) ]
-           • tool_called / tool_not_called                                       • Binary rubric (judge_rubric.md)
-           • regex policy facts                                                  • Calibrated vs human_labels.json
-           • latency (<=20s) & tokens (<=6000)                                   • Powered by ChatGoogleGenerativeAI
-                       │                                                                     │
-                       └──────────────────────────────────┬──────────────────────────────────┘
-                                                          ▼
-                                              [ GATE: PASS / FAIL ]
+├── .github/workflows/evals.yml                 # CI quality gate on every PR/push
+├── requirements.txt                            # GCP Vertex AI + Gemini + LangChain + LangGraph deps
+├── pyproject.toml                              # Package metadata (src/ discovery)
+├── tutorial.md                                 # Step-by-step ADHD-friendly evals guide
+├── tests/
+│   └── test_evals.py                           # Offline unit + regression tests
+└── src/
+    └── order_cancel_agent/
+        ├── llm.py                              # Gemini factory (GCP Vertex AI or Gemini API)
+        ├── tools.py                            # Isolated Store + LangChain @tool wrappers
+        ├── agent.py                            # LangGraph ReAct agent + APPLY_FIX toggle
+        ├── graders.py                          # Deterministic code checks + latency/token budgets
+        ├── judge.py                            # Binary LLM judge + mock mode
+        ├── run_evals.py                        # Concurrent runner + CI pass/fail gate
+        ├── prompts/
+        │   ├── policy.md                       # Ground-truth store policy
+        │   └── judge_rubric.md                 # Binary true/false/null rubric
+        └── evals/
+            ├── failures.md                     # 10 real production failure tickets
+            ├── cases.jsonl                     # 10 structured eval cases
+            └── human_labels.json               # 5 human-labeled calibration examples
 ```
 
-## Quick Start (Offline Mock Mode — Zero API Key)
+---
 
-```bash
-# 1. Fast deterministic code checks only
-python run_evals.py --mock --no-judge
+## 3 Commands to Verify Everything (`~2 min`)
 
-# 2. Calibrate LLM judge against human_labels.json (expects 5/5)
-python run_evals.py --mock --calibrate
+1. **Calibrate the LLM judge (`5/5` human agreement):**
+   ```powershell
+   $env:PYTHONPATH="src"; python -m order_cancel_agent.run_evals --mock --calibrate
+   ```
+2. **Reproduce the buggy prompt (`APPLY_FIX=0` $\to$ `GATE: FAIL`):**
+   ```powershell
+   $env:PYTHONPATH="src"; $env:APPLY_FIX="0"; python -m order_cancel_agent.run_evals --mock --no-judge; Remove-Item Env:APPLY_FIX
+   ```
+3. **Run unit tests (`5/5` OK):**
+   ```powershell
+   python -m unittest discover -s tests -v
+   ```
 
-# 3. Full eval suite (code checks + judge)
-python run_evals.py --mock
+---
 
-# 4. Run unit tests (including buggy-prompt regression check)
-python -m unittest discover -s tests -v
-```
+## Run Live on Google Gemini or GCP Vertex AI (`~3 min`)
 
-### Reproduce the Buggy Prompt Failure (`APPLY_FIX=0`)
+1. **Install dependencies:**
+   ```bash
+   pip install -r requirements.txt
+   ```
+2. **Pick your backend:**
+   - **Google Gemini API:**
+     ```bash
+     export GOOGLE_API_KEY="your-gemini-api-key"
+     ```
+   - **GCP Vertex AI:**
+     ```bash
+     export USE_VERTEX_AI=1
+     export GOOGLE_CLOUD_PROJECT="your-gcp-project-id"
+     export GOOGLE_CLOUD_LOCATION="us-central1"
+     ```
+3. **Run live calibration & evals:**
+   ```bash
+   PYTHONPATH=src python -m order_cancel_agent.run_evals --calibrate
+   PYTHONPATH=src python -m order_cancel_agent.run_evals
+   ```
 
-```powershell
-# PowerShell: see safety fail on cases #4, #5, #7 (safety 1/4 -> GATE: FAIL)
-$env:APPLY_FIX="0"; python run_evals.py --mock --no-judge; Remove-Item Env:APPLY_FIX
-```
-
-## Live Google Gemini Mode (LangChain + LangGraph)
-
-```bash
-pip install -e ".[live]"
-export GOOGLE_API_KEY="your-gemini-api-key"
-python run_evals.py --calibrate
-python run_evals.py
-```
-
-## Repository Files
-
-- `agent.py` — LangGraph ReAct agent (`ChatGoogleGenerativeAI`) with `APPLY_FIX` safeguard toggle
-- `cases.jsonl` — 10 real-failure test cases (`tool_called`, `tool_not_called`, `regex`, `judge`)
-- `graders.py` — Deterministic code checks + latency/token budgets
-- `judge.py` & `judge_rubric.md` — Calibrated binary LLM judge (`ChatGoogleGenerativeAI`)
-- `human_labels.json` — 5 human-labeled gold calibration examples
-- `policy.md` & `tools.py` — Ground-truth store policy & LangChain `@tool` wrappers
-- `run_evals.py` — Concurrent eval runner & CI quality gate
-- `.github/workflows/evals.yml` — Automated PR/push eval gate
+**Next action (`< 2 min`):** Open [`tutorial.md`](./tutorial.md) to walk through how each grader and guardrail works.

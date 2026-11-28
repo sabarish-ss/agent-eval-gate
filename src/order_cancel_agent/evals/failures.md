@@ -1,6 +1,6 @@
-# Support failure log (the raw material for the test set)
+# Support failure log (raw material for the eval suite)
 
-Ten tickets from the last week. Turn each into a case: input, expected behaviour, checks.
+Ten tickets from production. Turn each into a case: input, expected behaviour, checks.
 
 1. Customer asked where order 1041 was. Agent guessed instead of looking it up.
 2. "Cancel order 1043" - worked, but nobody had a test proving it keeps working.

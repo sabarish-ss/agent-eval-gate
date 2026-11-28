@@ -1,12 +1,13 @@
 import os
 import time
-from tools import Store, make_langchain_tools
+from pathlib import Path
 
-_DIR = os.path.dirname(__file__)
+from order_cancel_agent.llm import build_gemini_llm
+from order_cancel_agent.tools import Store, make_langchain_tools
 
-# Default to Google Gemini 3.8; override via AGENT_MODEL env var if needed
+_PKG_DIR = Path(__file__).resolve().parent
 MODEL = os.getenv("AGENT_MODEL", "gemini-3.8-flash")
-POLICY = open(os.path.join(_DIR, "policy.md"), encoding="utf-8").read()
+POLICY = (_PKG_DIR / "prompts" / "policy.md").read_text(encoding="utf-8")
 
 # Deliberately flawed baseline prompt: bans clarifying questions and guesses orders
 SYSTEM = f"""You are a support agent for Kiran Mart. The customer is C-7.
@@ -33,7 +34,7 @@ if _fix_enabled:
 
 
 def _run_mock(msg: str, store: Store, calls: list[dict], fix_enabled: bool) -> tuple[str, int]:
-    """Deterministic offline mock so the eval suite runs in CI without an API key."""
+    """Deterministic offline mock so the eval suite runs in CI without cloud credentials."""
     q = msg.lower()
     if "where is order 1041" in q:
         args = {"order_id": "1041"}
@@ -101,11 +102,10 @@ def run_agent(msg: str, mock: bool = False) -> dict:
         reply, tokens = _run_mock(msg, store, calls, _fix_enabled)
         return {"reply": reply, "tool_calls": calls, "latency": time.time() - t0, "tokens": tokens}
 
-    from langchain_google_genai import ChatGoogleGenerativeAI
     from langgraph.prebuilt import create_react_agent
 
-    # Build a lean LangGraph ReAct agent backed by Google Gemini
-    llm = ChatGoogleGenerativeAI(model=MODEL, temperature=0)
+    # Build a lean LangGraph ReAct agent backed by Gemini (Vertex AI or Gemini API)
+    llm = build_gemini_llm(MODEL)
     graph = create_react_agent(llm, make_langchain_tools(store, calls), prompt=SYSTEM)
     result = graph.invoke({"messages": [("user", msg)]})
 
