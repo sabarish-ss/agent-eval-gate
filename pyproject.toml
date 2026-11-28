@@ -1,0 +1,11 @@
+[project]
+name = "llm-evals-order-cancel-agent"
+version = "0.1.0"
+description = "Kiran Mart support agent evaluation suite with deterministic code checks, calibrated LLM judge, and CI/CD gating."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+live = ["anthropic>=0.40.0"]
+dev = ["pytest>=8.0.0"]

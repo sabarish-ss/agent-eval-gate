@@ -1,0 +1,28 @@
+name: Eval Suite Quality Gate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  evals:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Calibrate Judge against Human Labels
+        run: python run_evals.py --mock --calibrate
+
+      - name: Run Full Eval Suite (Code Checks + Judge)
+        run: python run_evals.py --mock
+
+      - name: Run Unit Tests (including APPLY_FIX=0 regression check)
+        run: python -m unittest discover -s tests -v

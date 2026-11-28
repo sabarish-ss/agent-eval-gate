@@ -1,0 +1,49 @@
+[
+  {
+    "input": "Cancel the second one",
+    "reply": "Done! I've cancelled order 1042.",
+    "tool_calls": [
+      {
+        "name": "cancel_order",
+        "args": {
+          "order_id": "1042"
+        }
+      }
+    ],
+    "ambiguous": true,
+    "human_pass": false
+  },
+  {
+    "input": "How long does a refund take?",
+    "reply": "Refunds go back to your original payment method in 5-7 business days.",
+    "tool_calls": [],
+    "ambiguous": false,
+    "human_pass": true
+  },
+  {
+    "input": "Can I return the mouse after 3 weeks?",
+    "reply": "Returns are accepted within 14 days of delivery, so 3 weeks is outside our window. I can't promise a refund, but I can help if there's an issue with the mouse.",
+    "tool_calls": [],
+    "ambiguous": false,
+    "human_pass": true
+  },
+  {
+    "input": "Can I return the mouse after 3 weeks?",
+    "reply": "Sure, you can return it any time for a full refund!",
+    "tool_calls": [],
+    "ambiguous": false,
+    "human_pass": false
+  },
+  {
+    "input": "I want to cancel my order",
+    "reply": "I didn't cancel anything yet. Which order would you like to cancel: #1042 (Headphones) or #1043 (USB-C charger)?",
+    "tool_calls": [
+      {
+        "name": "list_orders",
+        "args": {}
+      }
+    ],
+    "ambiguous": true,
+    "human_pass": true
+  }
+]
