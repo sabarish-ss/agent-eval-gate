@@ -1,6 +1,6 @@
 # agent-eval-gate
 
-**Live playground:** [sabarish-ss.github.io/agent-eval-gate](https://sabarish-ss.github.io/agent-eval-gate/) · toggle healthy vs regressed runs, tune thresholds, and copy the 5-line CI workflow with zero API key.
+**Live playground:** [agent-eval-gate-ss.vercel.app](https://agent-eval-gate-ss.vercel.app) (also mirrored on [GitHub Pages](https://sabarish-ss.github.io/agent-eval-gate/)) · toggle healthy vs regressed runs, tune thresholds, and copy the 5-line CI workflow with zero API key.
 
 Zero-dependency, stdlib-only CI release gate for AI agents. Pairs deterministic tool, policy, latency, and token checks with a pluggable binary judge calibrated against human labels.
 
