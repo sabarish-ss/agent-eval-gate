@@ -127,6 +127,46 @@ def build_json_report(
     }
 
 
+def compare_to_baseline(
+    report: dict[str, Any],
+    baseline: dict[str, Any],
+    *,
+    max_drop: float = 0.0,
+) -> dict[str, Any]:
+    """Compares candidate metric rates against a baseline report JSON."""
+    base_metrics = baseline.get("metrics")
+    if not isinstance(base_metrics, dict):
+        raise ValueError("Baseline JSON must contain a 'metrics' object.")
+
+    deltas: dict[str, dict[str, Any]] = {}
+    regressions: list[str] = []
+    for metric, info in report.get("metrics", {}).items():
+        prev = base_metrics.get(metric)
+        if not isinstance(prev, dict) or "rate" not in prev:
+            continue
+        prev_rate = float(prev["rate"])
+        curr_rate = float(info["rate"])
+        delta = round(curr_rate - prev_rate, 4)
+        regressed = delta < (-max_drop - 1e-12)
+        if regressed:
+            regressions.append(
+                f"{metric}: {prev_rate * 100:.1f}% -> {curr_rate * 100:.1f}% ({delta * 100:+.1f}%)"
+            )
+        deltas[metric] = {
+            "baseline_rate": prev_rate,
+            "current_rate": curr_rate,
+            "delta": delta,
+            "regressed": regressed,
+        }
+
+    return {
+        "max_drop": max_drop,
+        "deltas": deltas,
+        "regressions": regressions,
+        "passed": len(regressions) == 0,
+    }
+
+
 def render_summary_md(report: dict[str, Any]) -> str:
     """Renders a GitHub Step Summary Markdown table from an eval report dict."""
     s = report["summary"]
@@ -150,6 +190,24 @@ def render_summary_md(report: dict[str, Any]) -> str:
             f"| `{_md_cell(metric)}` | {info['rate'] * 100:.0f}% | "
             f"{info['passed']}/{info['total']} | {info['threshold'] * 100:.0f}% | {info['status']} |"
         )
+
+    comparison = report.get("baseline_comparison")
+    if isinstance(comparison, dict) and comparison.get("deltas"):
+        lines.extend(
+            [
+                "",
+                f"### Baseline Regression Check (max drop: {comparison['max_drop'] * 100:.1f}%)",
+                "",
+                "| Metric | Baseline | Current | Delta | Status |",
+                "| :--- | ---: | ---: | ---: | :---: |",
+            ]
+        )
+        for metric, d in comparison["deltas"].items():
+            status = "REGRESSED" if d["regressed"] else "OK"
+            lines.append(
+                f"| `{_md_cell(metric)}` | {d['baseline_rate'] * 100:.0f}% | "
+                f"{d['current_rate'] * 100:.0f}% | {d['delta'] * 100:+.1f}% | {status} |"
+            )
 
     failures = report.get("failures", [])
     if failures:

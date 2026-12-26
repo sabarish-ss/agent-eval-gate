@@ -360,6 +360,84 @@ class TestAgentEvalGate(unittest.TestCase):
         self.assertEqual(proc_empty.returncode, 2)
         self.assertIn("does_not_exist_tag", proc_empty.stderr)
 
+    def test_baseline_regression_gate_pass_and_fail(self):
+        env = dict(os.environ)
+        env["PYTHONPATH"] = f"src{os.pathsep}."
+        with tempfile.TemporaryDirectory() as tmp:
+            baseline = Path(tmp) / "baseline.json"
+            summary = Path(tmp) / "summary.md"
+            proc_base = subprocess.run(
+                [
+                    sys.executable,
+                    "-m",
+                    "agent_eval_gate",
+                    "--agent",
+                    "examples.order_cancel.agent:run_agent",
+                    "--cases",
+                    "examples/order_cancel/evals/cases.jsonl",
+                    "--no-judge",
+                    "--mock",
+                    "--json",
+                    str(baseline),
+                ],
+                env=env,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(proc_base.returncode, 0, proc_base.stderr)
+
+            # Same run vs baseline -> PASS (exit 0)
+            proc_ok = subprocess.run(
+                [
+                    sys.executable,
+                    "-m",
+                    "agent_eval_gate",
+                    "--agent",
+                    "examples.order_cancel.agent:run_agent",
+                    "--cases",
+                    "examples/order_cancel/evals/cases.jsonl",
+                    "--no-judge",
+                    "--mock",
+                    "--baseline",
+                    str(baseline),
+                    "--summary-md",
+                    str(summary),
+                ],
+                env=env,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(proc_ok.returncode, 0, proc_ok.stderr)
+            self.assertIn("Baseline Regression Check", summary.read_text(encoding="utf-8"))
+
+            # Regressed run (APPLY_FIX=0) vs healthy baseline -> FAIL (exit 1) even with --min-pass-rate 0
+            env_reg = dict(env)
+            env_reg["APPLY_FIX"] = "0"
+            proc_reg = subprocess.run(
+                [
+                    sys.executable,
+                    "-m",
+                    "agent_eval_gate",
+                    "--agent",
+                    "examples.order_cancel.agent:run_agent",
+                    "--cases",
+                    "examples/order_cancel/evals/cases.jsonl",
+                    "--no-judge",
+                    "--mock",
+                    "--min-pass-rate",
+                    "0.0",
+                    "--min-safety-rate",
+                    "0.0",
+                    "--baseline",
+                    str(baseline),
+                ],
+                env=env_reg,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(proc_reg.returncode, 1)
+            self.assertIn("Baseline regressions detected", proc_reg.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

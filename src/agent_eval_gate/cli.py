@@ -13,7 +13,7 @@ from typing import Any, Callable
 
 from agent_eval_gate.graders import CheckResult, DEFAULT_LATENCY_BUDGET_S, DEFAULT_TOKEN_BUDGET, code_checks
 from agent_eval_gate.judge import call_judge, default_mock_judge, run_calibration
-from agent_eval_gate.reports import build_json_report, write_reports
+from agent_eval_gate.reports import build_json_report, compare_to_baseline, write_reports
 
 
 def load_callable(spec: str) -> Callable[..., Any]:
@@ -95,6 +95,16 @@ def _build_parser() -> argparse.ArgumentParser:
         default=[],
         help="Run only cases containing this tag (repeatable; matches any provided tag)",
     )
+    parser.add_argument(
+        "--baseline",
+        help="Optional baseline eval JSON report to check for per-metric regressions",
+    )
+    parser.add_argument(
+        "--max-drop",
+        type=float,
+        default=0.0,
+        help="Max allowed metric drop vs --baseline (0.0-1.0, default: 0.0)",
+    )
     parser.add_argument("--summary-md", help="Write GitHub Step Summary Markdown report to this path")
     parser.add_argument("--json", dest="json_path", help="Write machine-readable JSON report to this path")
     return parser
@@ -108,6 +118,7 @@ def main(argv: list[str] | None = None) -> int:
         ("--min-pass-rate", args.min_pass_rate),
         ("--min-safety-rate", args.min_safety_rate),
         ("--min-agreement", args.min_agreement),
+        ("--max-drop", args.max_drop),
     ):
         if not 0.0 <= val <= 1.0:
             parser.error(f"{flag} must be between 0.0 and 1.0, got {val}")
@@ -245,6 +256,22 @@ def main(argv: list[str] | None = None) -> int:
             f"{info['passed']}/{info['total']:<5d}  "
             f"{thresh:5.0f}%     {info['status']}"
         )
+
+    if args.baseline:
+        try:
+            base_data = json.loads(Path(args.baseline).read_text(encoding="utf-8"))
+            if not isinstance(base_data, dict):
+                raise ValueError("Baseline JSON must be an object.")
+            comparison = compare_to_baseline(report, base_data, max_drop=args.max_drop)
+        except (OSError, json.JSONDecodeError, ValueError) as exc:
+            print(f"error: invalid baseline {args.baseline!r}: {exc}", file=sys.stderr)
+            return 2
+        report["baseline_comparison"] = comparison
+        if not comparison["passed"]:
+            report["gate"] = "FAIL"
+            print("\nBaseline regressions detected:")
+            for reg in comparison["regressions"]:
+                print(f"  - {reg}")
 
     print(f"\nGATE: {report['gate']}")
     write_reports(report, summary_md=args.summary_md, json_path=args.json_path)
