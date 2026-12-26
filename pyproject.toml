@@ -3,12 +3,15 @@ requires = ["setuptools>=68.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "llm-evals-order-cancel-agent"
-version = "0.2.0"
-description = "Lean support-agent eval suite using GCP Vertex AI / Google Gemini 3.8, LangChain, LangGraph, deterministic graders, and a calibrated LLM judge."
+name = "agent-eval-gate"
+version = "0.3.0"
+description = "Zero-dependency CI release gate for AI agents: deterministic checks, pluggable human-calibrated judge, and GitHub Step Summary reports."
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = []
+
+[project.scripts]
+agent-eval-gate = "agent_eval_gate.cli:main"
 
 [project.optional-dependencies]
 live = [
@@ -21,6 +24,3 @@ dev = ["pytest>=8.0.0"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
-
-[tool.setuptools.package-data]
-order_cancel_agent = ["prompts/*.md", "evals/*.md", "evals/*.jsonl", "evals/*.json"]

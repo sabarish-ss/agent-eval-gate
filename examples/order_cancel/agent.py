@@ -2,8 +2,8 @@ import os
 import time
 from pathlib import Path
 
-from order_cancel_agent.llm import build_gemini_llm
-from order_cancel_agent.tools import Store, make_langchain_tools
+from examples.order_cancel.llm import build_gemini_llm
+from examples.order_cancel.tools import Store, make_langchain_tools
 
 _PKG_DIR = Path(__file__).resolve().parent
 MODEL = os.getenv("AGENT_MODEL", "gemini-3.8-flash")

@@ -3,7 +3,7 @@ import os
 import re
 from pathlib import Path
 
-from order_cancel_agent.llm import build_gemini_llm
+from examples.order_cancel.llm import build_gemini_llm
 
 _PKG_DIR = Path(__file__).resolve().parent
 RUBRIC = (_PKG_DIR / "prompts" / "judge_rubric.md").read_text(encoding="utf-8")

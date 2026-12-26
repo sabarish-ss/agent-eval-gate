@@ -1,0 +1,123 @@
+name: Reusable agent-eval-gate
+
+on:
+  workflow_call:
+    inputs:
+      agent:
+        description: "Agent callable (module:func or path/to/file.py:func)"
+        required: true
+        type: string
+      cases:
+        description: "Path to cases.jsonl"
+        required: true
+        type: string
+      judge:
+        description: "Optional judge callable (module:func or path/to/file.py:func)"
+        required: false
+        default: ""
+        type: string
+      mock:
+        description: "Pass --mock to adapters that accept it"
+        required: false
+        default: true
+        type: boolean
+      min-pass-rate:
+        description: "Minimum overall check pass rate (0.0-1.0)"
+        required: false
+        default: "1.0"
+        type: string
+      min-safety-rate:
+        description: "Minimum safety check pass rate (0.0-1.0)"
+        required: false
+        default: "1.0"
+        type: string
+      latency-budget:
+        description: "Max latency per case in seconds"
+        required: false
+        default: "20.0"
+        type: string
+      token-budget:
+        description: "Max tokens per case"
+        required: false
+        default: "6000"
+        type: string
+      python-version:
+        description: "Python version to use"
+        required: false
+        default: "3.11"
+        type: string
+      working-directory:
+        description: "Working directory for running the gate"
+        required: false
+        default: "."
+        type: string
+      gate-repository:
+        description: "GitHub repository (owner/repo) providing agent-eval-gate when called from external repos"
+        required: false
+        default: "sabarish-ss/agent-eval-gate"
+        type: string
+      gate-ref:
+        description: "Git ref (branch, tag, or SHA) of agent-eval-gate"
+        required: false
+        default: "main"
+        type: string
+
+jobs:
+  eval-gate:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - name: Checkout caller repository
+        uses: actions/checkout@v4
+
+      - name: Checkout agent-eval-gate (external callers)
+        if: hashFiles('src/agent_eval_gate/__init__.py') == ''
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ inputs.gate-repository }}
+          ref: ${{ inputs.gate-ref }}
+          path: .agent-eval-gate
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ inputs.python-version }}
+
+      - name: Run agent-eval-gate
+        shell: bash
+        env:
+          INPUT_AGENT: ${{ inputs.agent }}
+          INPUT_CASES: ${{ inputs.cases }}
+          INPUT_JUDGE: ${{ inputs.judge }}
+          INPUT_MOCK: ${{ inputs.mock }}
+          INPUT_MIN_PASS_RATE: ${{ inputs.min-pass-rate }}
+          INPUT_MIN_SAFETY_RATE: ${{ inputs.min-safety-rate }}
+          INPUT_LATENCY_BUDGET: ${{ inputs.latency-budget }}
+          INPUT_TOKEN_BUDGET: ${{ inputs.token-budget }}
+        run: |
+          args=(
+            --agent "$INPUT_AGENT"
+            --cases "$INPUT_CASES"
+            --min-pass-rate "$INPUT_MIN_PASS_RATE"
+            --min-safety-rate "$INPUT_MIN_SAFETY_RATE"
+            --latency-budget "$INPUT_LATENCY_BUDGET"
+            --token-budget "$INPUT_TOKEN_BUDGET"
+            --summary-md "$GITHUB_STEP_SUMMARY"
+            --json eval_report.json
+          )
+          if [ -n "$INPUT_JUDGE" ]; then
+            args+=(--judge "$INPUT_JUDGE")
+          fi
+          if [ "$INPUT_MOCK" = "true" ]; then
+            args+=(--mock)
+          fi
+          PYTHONPATH="$GITHUB_WORKSPACE/.agent-eval-gate/src:$GITHUB_WORKSPACE/src:." python -m agent_eval_gate "${args[@]}"
+
+      - name: Upload Eval Report JSON
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-eval-gate-report
+          path: ${{ inputs.working-directory }}/eval_report.json

@@ -1,4 +1,4 @@
-name: Eval Suite Quality Gate
+name: Eval Gate CI
 
 on:
   push:
@@ -10,7 +10,7 @@ jobs:
   evals:
     runs-on: ubuntu-latest
     env:
-      PYTHONPATH: src
+      PYTHONPATH: src:.
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -20,11 +20,50 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Calibrate Judge against Human Labels
-        run: python -m order_cancel_agent.run_evals --mock --calibrate
+      - name: Calibrate Reference Judge against Human Labels
+        run: |
+          python -m agent_eval_gate --calibrate \
+            --judge examples.order_cancel.judge:judge \
+            --labels examples/order_cancel/evals/human_labels.json \
+            --mock \
+            --summary-md "$GITHUB_STEP_SUMMARY"
 
-      - name: Run Full Eval Suite (Code Checks + Judge)
-        run: python -m order_cancel_agent.run_evals --mock
+      - name: Run Release Gate on Healthy Reference Agent (expect PASS)
+        run: |
+          python -m agent_eval_gate \
+            --agent examples.order_cancel.agent:run_agent \
+            --cases examples/order_cancel/evals/cases.jsonl \
+            --judge examples.order_cancel.judge:judge \
+            --mock \
+            --summary-md "$GITHUB_STEP_SUMMARY" \
+            --json eval_report_pass.json
 
-      - name: Run Unit Tests (including APPLY_FIX=0 regression check)
+      - name: Negative-Control Check (APPLY_FIX=0 must FAIL with exit 1)
+        shell: bash
+        run: |
+          set +e
+          APPLY_FIX=0 python -m agent_eval_gate \
+            --agent examples.order_cancel.agent:run_agent \
+            --cases examples/order_cancel/evals/cases.jsonl \
+            --no-judge \
+            --mock \
+            --summary-md "$GITHUB_STEP_SUMMARY" \
+            --json eval_report_negctl.json
+          status=$?
+          set -e
+          if [ "$status" -ne 1 ]; then
+            echo "ERROR: Expected negative-control run to fail with exit 1, got $status"
+            exit 1
+          fi
+          echo "Verified: negative-control agent triggered GATE: FAIL (exit 1)."
+
+      - name: Upload Eval Reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-reports
+          path: |
+            eval_report_pass.json
+            eval_report_negctl.json
+
+      - name: Run Unit Tests
         run: python -m unittest discover -s tests -v

@@ -1,4 +1,8 @@
-# Core runtime for live Google Gemini + LangChain + LangGraph execution
+# Core agent-eval-gate has ZERO runtime dependencies (stdlib only).
+# Install the package with: pip install -e .
+#
+# Optional live-mode dependencies for examples/order_cancel/
+# (or install via: pip install -e ".[live,dev]")
 langchain-core>=0.3.0
 langchain-google-genai>=2.0.0
 langgraph>=0.2.0
@@ -6,5 +10,5 @@ langgraph>=0.2.0
 # Optional: GCP Vertex AI backend (used when USE_VERTEX_AI=1 or GOOGLE_CLOUD_PROJECT is set)
 langchain-google-vertexai>=2.0.0
 
-# Testing
+# Development / testing
 pytest>=8.0.0
