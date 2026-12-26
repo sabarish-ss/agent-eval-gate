@@ -88,6 +88,13 @@ def _build_parser() -> argparse.ArgumentParser:
         help=f"Max allowed tokens per case (default: {DEFAULT_TOKEN_BUDGET})",
     )
     parser.add_argument("--max-workers", type=int, default=5, help="Concurrent evaluation workers (default: 5)")
+    parser.add_argument(
+        "--tag",
+        dest="tags",
+        action="append",
+        default=[],
+        help="Run only cases containing this tag (repeatable; matches any provided tag)",
+    )
     parser.add_argument("--summary-md", help="Write GitHub Step Summary Markdown report to this path")
     parser.add_argument("--json", dest="json_path", help="Write machine-readable JSON report to this path")
     return parser
@@ -163,6 +170,16 @@ def main(argv: list[str] | None = None) -> int:
     if not cases:
         print(f"error: No evaluation cases found in {args.cases}", file=sys.stderr)
         return 2
+
+    if args.tags:
+        wanted = {t.strip() for t in args.tags if t.strip()}
+        cases = [c for c in cases if wanted.intersection(c.get("tags", []))]
+        if not cases:
+            print(
+                f"error: No evaluation cases matched tags {sorted(wanted)} in {args.cases}",
+                file=sys.stderr,
+            )
+            return 2
 
     any_needs_judge = any(
         c.get("type") == "judge" for case in cases for c in case.get("checks", [])

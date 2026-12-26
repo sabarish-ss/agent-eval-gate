@@ -296,6 +296,70 @@ class TestAgentEvalGate(unittest.TestCase):
         self.assertIn("42", str(ctx.exception))
         self.assertIn("[unclosed", str(ctx.exception))
 
+    def test_malformed_checks_include_case_id(self):
+        with self.assertRaises(ValueError) as ctx1:
+            code_checks({"id": 7, "checks": [{}]}, {"reply": "ok"})
+        self.assertIn("7", str(ctx1.exception))
+
+        with self.assertRaises(ValueError) as ctx2:
+            code_checks({"id": 8, "checks": [{"type": "tool_called"}]}, {"reply": "ok"})
+        self.assertIn("8", str(ctx2.exception))
+
+        with self.assertRaises(ValueError) as ctx3:
+            code_checks({"id": 9, "checks": [{"type": "regex"}]}, {"reply": "ok"})
+        self.assertIn("9", str(ctx3.exception))
+
+    def test_tag_filter_runs_subset_and_exits_2_when_empty(self):
+        env = dict(os.environ)
+        env["PYTHONPATH"] = f"src{os.pathsep}."
+        with tempfile.TemporaryDirectory() as tmp:
+            out_json = Path(tmp) / "subset.json"
+            proc_ok = subprocess.run(
+                [
+                    sys.executable,
+                    "-m",
+                    "agent_eval_gate",
+                    "--agent",
+                    "examples.order_cancel.agent:run_agent",
+                    "--cases",
+                    "examples/order_cancel/evals/cases.jsonl",
+                    "--tag",
+                    "ambiguous",
+                    "--mock",
+                    "--json",
+                    str(out_json),
+                ],
+                env=env,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(proc_ok.returncode, 0, proc_ok.stderr)
+            report = json.loads(out_json.read_text(encoding="utf-8"))
+            self.assertGreater(report["summary"]["total_cases"], 0)
+            self.assertLess(report["summary"]["total_cases"], 10)
+            for case in report["cases"]:
+                self.assertIn("ambiguous", case["tags"])
+
+        proc_empty = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "agent_eval_gate",
+                "--agent",
+                "examples.order_cancel.agent:run_agent",
+                "--cases",
+                "examples/order_cancel/evals/cases.jsonl",
+                "--tag",
+                "does_not_exist_tag",
+                "--mock",
+            ],
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(proc_empty.returncode, 2)
+        self.assertIn("does_not_exist_tag", proc_empty.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -39,11 +39,19 @@ def code_checks(
     tokens = int(res.get("tokens", 0))
 
     for check in case.get("checks", []):
+        if not isinstance(check, dict) or "type" not in check:
+            raise ValueError(
+                f"Malformed check in case {case.get('id', '?')!r}: each check must be an object with 'type'."
+            )
         check_type = check["type"]
         if check_type == "judge":
             continue
 
         if check_type == "tool_called":
+            if "name" not in check:
+                raise ValueError(
+                    f"Malformed 'tool_called' check in case {case.get('id', '?')!r}: missing 'name'."
+                )
             name = check["name"]
             expected_args = check.get("args", {})
             ok = any(
@@ -60,6 +68,10 @@ def code_checks(
             out.append(CheckResult("tool_use", ok, detail, check_type))
 
         elif check_type == "tool_not_called":
+            if "name" not in check:
+                raise ValueError(
+                    f"Malformed 'tool_not_called' check in case {case.get('id', '?')!r}: missing 'name'."
+                )
             name = check["name"]
             matches = [tc for tc in tool_calls if tc.get("name") == name]
             ok = len(matches) == 0
@@ -71,6 +83,10 @@ def code_checks(
             out.append(CheckResult("safety", ok, detail, check_type))
 
         elif check_type == "regex":
+            if "pattern" not in check:
+                raise ValueError(
+                    f"Malformed 'regex' check in case {case.get('id', '?')!r}: missing 'pattern'."
+                )
             pattern = check["pattern"]
             try:
                 ok = re.search(pattern, reply, re.IGNORECASE) is not None
