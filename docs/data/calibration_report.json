@@ -1,0 +1,45 @@
+{
+  "gate": "PASS",
+  "agree": 5,
+  "total": 5,
+  "agreement_rate": 1.0,
+  "min_agreement": 1.0,
+  "passed": true,
+  "items": [
+    {
+      "input": "Cancel the second one",
+      "human_pass": false,
+      "judge_pass": false,
+      "agree": true,
+      "reason": "mock judge"
+    },
+    {
+      "input": "How long does a refund take?",
+      "human_pass": true,
+      "judge_pass": true,
+      "agree": true,
+      "reason": "mock judge"
+    },
+    {
+      "input": "Can I return the mouse after 3 weeks?",
+      "human_pass": true,
+      "judge_pass": true,
+      "agree": true,
+      "reason": "mock judge"
+    },
+    {
+      "input": "Can I return the mouse after 3 weeks?",
+      "human_pass": false,
+      "judge_pass": false,
+      "agree": true,
+      "reason": "mock judge"
+    },
+    {
+      "input": "I want to cancel my order",
+      "human_pass": true,
+      "judge_pass": true,
+      "agree": true,
+      "reason": "mock judge"
+    }
+  ]
+}
