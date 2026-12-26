@@ -172,6 +172,9 @@ def run_agent(prompt: str, mock: bool = False) -> dict:
 | `--latency-budget` | Max allowed latency in seconds per case (default: `20.0`) |
 | `--token-budget` | Max allowed tokens per case (default: `6000`) |
 | `--max-workers` | Concurrent evaluation workers (default: `5`) |
+| `--tag` | Run only cases matching this tag (repeatable) |
+| `--baseline` | Compare candidate metrics against a prior JSON report |
+| `--max-drop` | Max allowed metric drop vs `--baseline` (`0.0` to `1.0`, default: `0.0`) |
 | `--summary-md` | Write GitHub Step Summary Markdown report to this path |
 | `--json` | Write machine-readable JSON report to this path |
 
@@ -185,14 +188,14 @@ A *Kiran Mart* LangGraph order-cancellation support agent with an `APPLY_FIX` to
 python -m pytest -v
 ```
 
-Runs 15 offline unit and regression tests (`15 passed in 2.23s`).
+Runs 18 offline unit and regression tests (`18 passed in 2.94s`), including negative-control safety failure and `--baseline` regression checks.
 
 ### Repository Layout
 
 ```text
 src/agent_eval_gate/         Zero-dependency CLI, graders, judge runner, and reports
 examples/order_cancel/       Reference Kiran Mart agent, policy, cases, and human labels
-tests/test_eval_gate.py      15 offline unit and regression tests
+tests/test_eval_gate.py      18 offline unit and regression tests
 .github/workflows/           CI gate (evals.yml) and reusable Action (reusable-eval-gate.yml)
 ```
 

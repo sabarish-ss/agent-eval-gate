@@ -57,6 +57,16 @@ jobs:
           fi
           echo "Verified: negative-control agent triggered GATE: FAIL (exit 1)."
 
+      - name: Run Baseline Regression Check (expect PASS)
+        run: |
+          python -m agent_eval_gate \
+            --agent examples.order_cancel.agent:run_agent \
+            --cases examples/order_cancel/evals/cases.jsonl \
+            --judge examples.order_cancel.judge:judge \
+            --mock \
+            --baseline eval_report_pass.json \
+            --max-drop 0.0
+
       - name: Upload Eval Reports
         uses: actions/upload-artifact@v4
         with:
