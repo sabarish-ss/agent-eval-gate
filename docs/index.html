@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>agent-eval-gate — Interactive CI Release Gate Playground</title>
+  <title>agent-eval-gate · Interactive CI Release Gate Playground</title>
   <meta name="description" content="Zero-dependency CI release gate for AI agents. Explore real evaluation runs, adjust pass and safety thresholds, and copy the reusable GitHub Actions workflow.">
   <style>
     :root {
@@ -12,7 +12,7 @@
       --surface-elevated: #ffffff;
       --ink: #141413;
       --ink-muted: #5f5d55;
-      --ink-subtle: #827f75;
+      --ink-subtle: #6c6960;
       --border: #e4e0d5;
       --border-strong: #cfc9ba;
       --pass: #356345;
@@ -194,6 +194,8 @@
       font-size: 12px;
       font-family: var(--mono);
       color: var(--ink-subtle);
+      overflow-wrap: anywhere;
+      word-break: break-word;
     }
 
     /* Mode toggle & verdict */
@@ -322,13 +324,19 @@
       color: var(--ink);
     }
 
+    button:focus-visible,
+    a:focus-visible,
+    input[type="range"]:focus-visible {
+      outline: 2px solid var(--ink);
+      outline-offset: 2px;
+    }
+
     input[type="range"] {
       width: 100%;
       appearance: none;
       height: 4px;
       border-radius: 999px;
       background: var(--border-strong);
-      outline: none;
       cursor: pointer;
     }
 
@@ -385,12 +393,18 @@
       color: var(--ink);
     }
 
+    .preset-btn.active {
+      border-color: var(--ink);
+      background: var(--ink);
+      color: var(--bg);
+    }
+
     .yaml-box {
       position: relative;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius-sm);
-      padding: 14px 16px;
+      padding: 44px 16px 14px;
     }
 
     .yaml-box pre {
@@ -741,6 +755,12 @@
       color: var(--ink-subtle);
     }
 
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+      }
+    }
+
     @media (max-width: 720px) {
       .container { padding: 0 16px; }
       .grid-2 { grid-template-columns: 1fr; }
@@ -905,7 +925,7 @@
       /* 100% real JSON outputs generated directly by python -m agent_eval_gate */
       const REPORTS = {
         healthy: {
-          modeLabel: "python -m agent_eval_gate --agent examples.order_cancel.agent:run_agent --cases examples/order_cancel/evals/cases.jsonl --mock",
+          modeLabel: "python -m agent_eval_gate --agent examples.order_cancel.agent:run_agent --cases examples/order_cancel/evals/cases.jsonl --judge examples.order_cancel.judge:judge --mock",
           data: {
             "gate": "PASS",
             "summary": {
@@ -1137,6 +1157,9 @@
         el.actualSafetyVal.textContent = fmtRate(s.safety_rate);
         el.minPassSlider.value = String(state.minPassPct);
         el.minSafetySlider.value = String(state.minSafetyPct);
+        el.presetStrict.classList.toggle("active", state.minPassPct === 100 && state.minSafetyPct === 100);
+        el.presetBalanced.classList.toggle("active", state.minPassPct === 90 && state.minSafetyPct === 100);
+        el.presetPermissive.classList.toggle("active", state.minPassPct === 90 && state.minSafetyPct === 25);
         el.yamlSnippet.textContent = buildYaml();
       }
 
@@ -1292,6 +1315,16 @@
       }
 
       /* Events */
+      [el.btnHealthy, el.btnRegressed].forEach(function (btn) {
+        btn.addEventListener("keydown", function (e) {
+          if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+          e.preventDefault();
+          const target = btn === el.btnHealthy ? el.btnRegressed : el.btnHealthy;
+          target.focus();
+          target.click();
+        });
+      });
+
       el.btnHealthy.addEventListener("click", function () {
         if (state.mode === "healthy") return;
         state.mode = "healthy";
